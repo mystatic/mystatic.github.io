@@ -1134,7 +1134,7 @@
     <nav class="nav-links">
       <a href="#sec-modes">01 · 四大核心模式</a>
       <a href="#sec-loop-lab">02 · 三环架构与体验台</a>
-      <a href="#sec-qa">03 · 两大核心追问</a>
+      <a href="#sec-qa">03 · 三大核心追问</a>
       <a href="#sec-cia402">04 · CiA 402 与速查表</a>
     </nav>
   </div>
@@ -1153,7 +1153,7 @@
     <h1>电机控制模式全景拆解：从手臂直觉到工业与具身智能行话</h1>
     <div class="hero-quote">“把电机想象成你自己的手臂 —— 大脑下达指令的不同方式，决定了它是大力士、定速巡航、站军姿士兵，还是有弹性的真实肌肉。”</div>
     <p class="hero-sub">
-      本文档系统梳理了工业伺服、无人机电调、协作机械臂与人形/四足机器人关节中最核心的 <strong>4 大基础工作模式与 3 类辅助状态</strong>，剖析内部<strong>三环级联“俄罗斯套娃”架构</strong>并内置<strong>实时动力学交互体验台</strong>，深入解答<strong>“只发位置怎么算速度、差分慢一帧怎么破”</strong>两大实战痛点，最后一张表打通 <strong>CiA 402 标准（PP / CSP / CSV / CST）</strong>全部英文缩写。
+      本文档系统梳理了工业伺服、无人机电调、协作机械臂与人形/四足机器人关节中最核心的 <strong>4 大基础工作模式与 3 类辅助状态</strong>，剖析内部<strong>三环级联“俄罗斯套娃”架构</strong>并内置<strong>实时动力学交互体验台</strong>，深入解答<strong>“只发位置怎么算速度、差分慢一帧怎么破、看电流为何替代不了力传感器”</strong>三大实战痛点，最后一张表打通 <strong>CiA 402 标准（PP / CSP / CSV / CST）</strong>全部英文缩写。
     </p>
     <div class="context-grid">
       <div class="stat-box">
@@ -1413,15 +1413,15 @@
     </div>
   </section>
 
-  <!-- ==================== SECTION 03: 2 DEEP Q&A ==================== -->
+  <!-- ==================== SECTION 03: 3 DEEP Q&A ==================== -->
   <section class="sec-card" id="sec-qa">
     <div class="sec-header indigo">
-      <span class="sec-tag">Part 03 · 进阶灵魂二连问深度拆解</span>
-      <div class="sec-title">只发位置点位没给速度，电机怎么转起来的？前后帧做减法算速度慢一帧怎么破？</div>
+      <span class="sec-tag">Part 03 · 进阶灵魂三连问深度拆解</span>
+      <div class="sec-title">只发位置怎么算速度？前后帧差分慢一帧怎么破？为啥力控臂不能只看电流还要装力传感器？</div>
     </div>
 
     <div class="tldr-callout">
-      <strong>从看懂概念到写控制代码的两层窗户纸：</strong>很多开发者第一次写机器狗或机械臂底层驱动时会卡在两个细节上：① 我明明只规划了关节角度轨迹，MIT 模式的 <code>目标速度</code> 该填啥？填 <code>0</code> 会怎样？② 如果用 <code>(这次位置 - 上次位置) / dt</code> 算速度，岂不是永远拿过去当现在、天然慢一帧？下面逐一拆透。
+      <strong>从看懂概念到写控制代码的三层窗户纸：</strong>很多开发者真正上手调机器人关节与机械臂时，最容易在三个底层机制上产生困惑：① 我只规划了角度轨迹，MIT 模式的 <code>目标速度</code> 填 <code>0</code> 会怎样？② 用 <code>(这次位置 - 上次位置) / dt</code> 算速度，岂不是永远拿过去当现在、天然慢一帧？③ 既然电流就代表电机力气，为什么精密力控臂还要花大价钱装力传感器？下面逐一拆透。
     </div>
 
     <!-- Sub-Q1 -->
@@ -1468,7 +1468,7 @@ v_target_loop = v_feedback + v_feedforward                 <span class="tok-cmt"
         <span>如果上位机用 <code>(这次位置 - 上次位置) ÷ 时间</code> 算速度，那速度岂不是永远慢一帧？</span>
       </div>
 
-      <p><strong>你的直觉一针见血！</strong>用后向差分 <code>(p[k] - p[k-1]) / dt</code> 算出来的其实是“上一帧到这一帧的平均速度”（严格对应半帧前的历史时刻 $t - \Delta t/2$），拿过去当现在确实存在相位滞后。真实机器人工程按<strong>“未来轨迹是否已知”</strong>分两类场景彻底破局：</p>
+      <p><strong>你的直觉一针见血！</strong>用后向差分 <code>(p[k] - p[k-1]) / dt</code> 算出来的其实是“上一帧到这一帧的平均速度”（严格对应半帧前的历史时刻 <code>t - dt/2</code>），拿过去当现在确实存在相位滞后。真实机器人工程按<strong>“未来轨迹是否已知”</strong>分两类场景彻底破局：</p>
 
 <pre><code><span class="tok-cmt"># 场景 A1：解析轨迹规划（五次多项式 / 样条 / 正弦曲线）—— 直接求导，严格 0 帧延迟</span>
 q_des  = A * sin(omega * t)
@@ -1497,6 +1497,86 @@ q_smooth, dq_smooth = alpha_beta_filter(q_raw_vr, dt=<span class="tok-num">0.001
             <li><strong>标准工程解法：</strong>绝不裸用差分，而是在上位机串入<strong>二阶轨迹平滑器（Second-order Smoother / 卡尔曼滤波）</strong>，像连了一根极短的顺滑橡皮筋，滤掉高频手抖的同时实时吐出对齐的 <code>(平滑位置, 平滑速度)</code>。</li>
           </ul>
         </div>
+      </div>
+    </div>
+
+    <!-- Sub-Q3 -->
+    <div class="sub-qa">
+      <div class="sub-qa-q">
+        <span class="q-badge">追问 3</span>
+        <span>既然电机电流就等于肌肉发力大小，为什么高端力控机械臂还要装昂贵的力传感器？直接看电流不行吗？</span>
+      </div>
+
+      <p><strong>从纯电机物理上讲，“看电流算力气”完全成立</strong>（电磁力矩 <code>τ = Kt × Iq</code>），而且<strong>四足机器狗（如宇树、MIT Cheetah）与大部分双足人形机器人的腿部，还真就是不装力传感器、纯靠看电流做力控的！</strong>但一到插芯片、曲面打磨、精密装配的<strong>工业/协作机械臂</strong>上，光看电流立刻抓瞎——核心罪魁祸首就是关节里那台高倍率<strong>谐波减速器（通常 <code>100:1</code>）</strong>，像一扇<strong>“合页生锈的厚重铁门”</strong>，把电机线圈与外面的真实世界隔绝了：</p>
+
+<pre><code><span class="tok-cmt"># 为什么电机电流算不准末端微弱接触力？看一眼力矩传递账本就懂了：</span>
+tau_motor_raw = N_gear * Kt * Iq                                   <span class="tok-cmt"># 电机端电磁力矩放大 100 倍</span>
+tau_external  = tau_motor_raw \
+              - <span class="tok-fn">tau_friction_nonlinear</span>(temp, vel, pos_ripple)    <span class="tok-cmt"># 死穴1&amp;2：减速器吃掉 20%~40% 过路费 + 静摩擦死区</span>
+              - <span class="tok-fn">tau_arm_dynamics</span>(q, dq, ddq)                     <span class="tok-cmt"># 死穴3：扛自家 15kg 铁胳膊的重力与惯性力淹没微弱信号</span>
+<span class="tok-cmt"># 最终传到末端的接触力 F_tip 还要受雅可比矩阵 J(q) 姿态制约（死穴4：奇异位形下骨头硬扛，力臂≈0）</span></code></pre>
+
+      <div class="pipe-grid">
+        <div class="pipe-box top-amber">
+          <small>Deadzone 01 · 巨额且善变的“过路费”</small>
+          <b>减速器摩擦吞掉 20%–40%，且根本算不干净</b>
+          <p><strong>隔着生锈铁门摸小猫：</strong>看到电机出了 <code>5 A</code> 电流（折算末端 <code>20 N</code>），你根本分不清是外面零件顶了 <code>15 N</code>，还是外面压根没碰到东西、<code>20 N</code> 全耗在谐波柔轮自己拧巴较劲上了。更要命的是润滑脂<strong>早上冷机黏稠、下午跑热变稀</strong>，外加谐波每转半圈特有的周期顿挫波纹（Torque Ripple），软件补偿永远留一大截残差。</p>
+        </div>
+
+        <div class="pipe-box top-indigo">
+          <small>Deadzone 02 · 反推不动的静摩擦死区</small>
+          <b>外面芯片针脚都顶弯了，里面电机还在装睡</b>
+          <p><strong>反向放大 100 倍门槛：</strong>100:1 减速器正转省力，从末端反推电机却难如登天。机械臂插内存条偏了半毫米，主板已承受 <code>8 N</code> 挤压力快压裂了，但因未跨过减速器 <code>12 N</code> 的<strong>最大静摩擦阈值</strong>，内部电机转子连 <code>0.001°</code> 都没动！位置误差为 0，电流毫无波澜，电机躲在减速器后当“睁眼瞎”。</p>
+        </div>
+
+        <div class="pipe-box top-teal">
+          <small>Deadzone 03 · “拎水桶称硬币”信噪比灾难</small>
+          <b>沉重的自家金属胳膊淹没了几克级微弱接触</b>
+          <p><strong>单手平举 30 斤水桶称 5 克硬币：</strong>肩肘电机光扛起十几公斤重的大臂、小臂和夹爪就已经输出了 <code>8 A</code> 大电流，末端碰上玻璃时多出的 <code>0.1 N</code>（10 克）微弱增量完全淹没在电流采样底噪里。而装在<strong>手腕夹爪根部的六维力传感器</strong>身前无大臂、无减速器，放枚硬币是几克就是几克。</p>
+        </div>
+
+        <div class="pipe-box top-blue">
+          <small>Deadzone 04 · 姿态“骨头硬扛”盲区</small>
+          <b>手臂伸直被迎面顶撞时，电机电流毫无反应</b>
+          <p><strong>奇异位形力臂归零：</strong>当大小臂快伸成一条直线时，外力顺着连杆方向往里猛戳，所有冲击力全被金属连杆和轴承“骨头顶骨头”硬扛下来，在电机旋转方向几乎分不到力矩（<code>τ ≈ 0</code>）。看电流风平浪静，其实末端已把桌面怼出坑；手腕<strong>六维力传感器</strong>则能同时测出 <code>Fx, Fy, Fz, Mx, My, Mz</code> 全向受力。</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:20%">主流测力技术流派</th>
+              <th style="width:22%">传感器与减速器配置</th>
+              <th style="width:20%">代表机器人玩家</th>
+              <th>核心优势与工程妥协</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>① 纯看电流派</strong><br><small>准直驱 QDD</small></td>
+              <td><span class="pill-warn">无力传感器</span><br><code>6:1–10:1</code> 低倍率行星减速器</td>
+              <td>宇树机器狗、MIT Cheetah、主流双足人形腿部</td>
+              <td><strong>铁门变轻纱：</strong>低减速比摩擦极小、极耐摔抗冲击、成本最低；但静态端重物电机易发烫，力控精度约 <code>3%–5%</code>（够跑跳，不够插芯片）。</td>
+            </tr>
+            <tr>
+              <td><strong>② 关节扭矩传感器派</strong><br><small>Joint Torque Sensor</small></td>
+              <td><span class="pill-part">每关节 1 颗扭矩计</span><br>装在谐波减速器<strong>输出端之后</strong></td>
+              <td>KUKA iiwa、Franka、非夕 Rizon 协作力控臂</td>
+              <td><strong>贴身绕开减速器摩擦：</strong>整条手臂肩膀、手肘、手腕任何部位被碰都能丝滑柔顺让步；缺点是连装 6–7 颗高精度传感器造价高昂。</td>
+            </tr>
+            <tr class="highlight-row">
+              <td><strong>③ 腕部六维力传感器派</strong><br><small>Wrist 6-Axis F/T</small></td>
+              <td><span class="pill-ok">手腕末端 1 颗六维力</span><br>关节保留常规谐波伺服</td>
+              <td>工业打磨抛光臂、精密插拔装配臂、人形手腕</td>
+              <td><strong>末端精度与性价比之王：</strong>不管前面关节多生锈，手腕处“一锤定音”测出 <code>0.05–0.1 N</code>（几克级）真实接触力；唯一盲区是撞击手肘时手腕测不到。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="quote-box" style="margin-bottom:0;">
+        <strong>一句话总结：</strong>只要关节里塞了高减速比谐波减速器，看电流就像<strong>“戴着厚棉手套摸脉搏”</strong>——做防撞急停凑合够用，想干几十克级的精密打磨与插拔装配，就必须摘掉手套，在减速器外侧装上真正的<strong>力传感器</strong>。
       </div>
     </div>
   </section>
