@@ -42,6 +42,17 @@
 
   const POSTS = [
     {
+      title: 'State-free Policy 深度解读：视觉运动策略真的需要本体感知状态吗？',
+      moduleKey: 'system1',
+      moduleLabel: '02 · System 1',
+      format: '技术解读',
+      date: '2026.12.08',
+      metaNote: 'arXiv:2509.18644 · 交互数据看板 · 延伸 Q&A',
+      summary:
+        '深度解读 Spirit AI（千寻智能）与杨高团队 State-free Policy 论文：拆解本体状态捷径陷阱、相对末端动作空间与上下双广角腕部相机机制、砍掉头顶相机的反直觉发现、6 大工程代价，并附千寻 Moz1 / Spirit-v1.5 后续核查与 Joint vs. EEF 行业选型矩阵。',
+      href: 'posts/state-free-policy.html',
+    },
+    {
       title: 'NVIDIA GR00T 2：世界–动作基础模型全景交互中文版与白皮书 8 大深度追问',
       moduleKey: 'product',
       moduleLabel: '07 · Product',
